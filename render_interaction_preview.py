@@ -23,7 +23,7 @@ from PyQt5.QtGui import QColor, QFont, QImage, QPainter, QPen  # noqa: E402
 from PyQt5.QtTest import QTest  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
-from whale_pet_3d import WhalePet  # noqa: E402
+from main import WhalePet  # noqa: E402
 
 COLS = 3
 ROWS = 2

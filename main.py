@@ -3,7 +3,7 @@
 DeepSeek 小鲸鱼桌宠 · 3D 版
 
 运行：
-    python whale_pet_3d.py
+    python main.py
 
 特点：
     · 真正的 3D 网格（不是贴图 / 序列帧），可以旋转查看各个角度

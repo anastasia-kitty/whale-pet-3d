@@ -172,7 +172,7 @@ z = center_z + lift * u²
 4. 也可以直接在集成终端运行：
 
 ```powershell
-.\.venv\Scripts\python.exe whale_pet_3d.py
+.\.venv\Scripts\python.exe main.py
 ```
 
 如果 `.venv` 不存在，重新创建并安装依赖：
@@ -180,7 +180,7 @@ z = center_z + lift * u²
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe whale_pet_3d.py
+.\.venv\Scripts\python.exe main.py
 ```
 
 > 推荐 Windows 10/11。macOS / Linux 也能运行 Qt 窗口，但透明背景和置顶效果在不同桌面环境下可能有差异。
@@ -233,7 +233,7 @@ CYAN = (0x59, 0xFF, 0xFF)   # H180 S65 V100 勾线蓝
 
 ## 可调参数
 
-`whale_pet_3d.py` 顶部：
+`main.py` 顶部：
 
 ```python
 PET_SIZE = 400          # 窗口边长
@@ -262,7 +262,7 @@ DRAG_RENDER_SCALE = 0.84  # 拖动时的临时渲染比例
 
 ```text
 whale_pet/
-├─ whale_pet_3d.py          # 3D 桌宠主程序（推荐运行）
+├─ main.py                  # 3D 桌宠主程序（推荐运行）
 ├─ whale3d.py               # 3D 小鲸鱼模型 + 软件渲染器
 ├─ whale_effects.py         # 拍拍 / 喂鱼 / 喷水 / 转圈特效
 ├─ whale_chat.py            # 聊天窗、消息气泡、历史抽屉、设置弹窗
