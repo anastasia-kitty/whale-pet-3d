@@ -160,6 +160,9 @@ class Settings:
         self.max_context_chars = 120000         # type: int
         self.chat_position = None               # type: Optional[list]
         self.first_run_done = False             # type: bool
+        self.rest_reminder = True               # type: bool
+        self.rest_interval_minutes = 60         # type: int
+        self.rest_idle_minutes = 5              # type: int
         # 以下两个只在内存里用，不写进 JSON
         self.key_encrypted = False              # type: bool
         self.key_load_error = False             # type: bool
@@ -194,11 +197,15 @@ class Settings:
             "max_context_chars",
             "chat_position",
             "first_run_done",
+            "rest_interval_minutes",
+            "rest_idle_minutes",
         ):
             if key in raw and raw[key] is not None:
                 setattr(settings, key, raw[key])
         if "thinking" in raw and raw["thinking"] is not None:
             settings.thinking = bool(raw["thinking"])
+        if "rest_reminder" in raw and raw["rest_reminder"] is not None:
+            settings.rest_reminder = bool(raw["rest_reminder"])
 
         # 容错：旧的或手改坏的值回退到默认
         if settings.model not in dict(MODEL_CHOICES):
@@ -213,6 +220,14 @@ class Settings:
             settings.chat_position
         ) != 2:
             settings.chat_position = None
+        if not isinstance(settings.rest_interval_minutes, int) or not (
+            1 <= settings.rest_interval_minutes <= 240
+        ):
+            settings.rest_interval_minutes = 60
+        if not isinstance(settings.rest_idle_minutes, int) or not (
+            1 <= settings.rest_idle_minutes <= 120
+        ):
+            settings.rest_idle_minutes = 5
         return settings
 
     def to_dict(self) -> Dict[str, Any]:
@@ -225,6 +240,9 @@ class Settings:
             "max_context_chars": self.max_context_chars,
             "chat_position": self.chat_position,
             "first_run_done": self.first_run_done,
+            "rest_reminder": self.rest_reminder,
+            "rest_interval_minutes": self.rest_interval_minutes,
+            "rest_idle_minutes": self.rest_idle_minutes,
         }  # type: Dict[str, Any]
 
         token = whale_secret.protect(self.api_key) if self.api_key else None
@@ -252,6 +270,9 @@ class Settings:
             list(self.chat_position) if self.chat_position else None
         )
         other.first_run_done = self.first_run_done
+        other.rest_reminder = self.rest_reminder
+        other.rest_interval_minutes = self.rest_interval_minutes
+        other.rest_idle_minutes = self.rest_idle_minutes
         other.key_encrypted = self.key_encrypted
         other.key_load_error = self.key_load_error
         return other

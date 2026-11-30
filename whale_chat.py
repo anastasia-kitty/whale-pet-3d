@@ -1226,7 +1226,7 @@ class SettingsDialog(QDialog):
         )
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_NoSystemBackground, True)
-        self.setFixedSize(480, 660)
+        self.setFixedSize(480, 700)
         self.setWindowModality(Qt.ApplicationModal)
         self._build_ui()
         self._load(settings)
@@ -1349,6 +1349,26 @@ class SettingsDialog(QDialog):
         effort_row.addWidget(self._effort_combo)
         layout.addLayout(effort_row)
 
+        layout.addSpacing(2)
+        rest_row = QHBoxLayout()
+        rest_row.setSpacing(10)
+        rest_text = QVBoxLayout()
+        rest_text.setSpacing(1)
+        rest_title = QLabel("眼睛休息提醒", self)
+        rest_title.setFont(ui_font(10, bold=True))
+        rest_title.setStyleSheet("color:%s;" % INK)
+        rest_hint = QLabel(
+            "连续用屏幕 60 分钟，小鲸鱼会冒泡提醒你休息一下", self
+        )
+        rest_hint.setFont(ui_font(8))
+        rest_hint.setStyleSheet("color:%s;" % MUTED)
+        rest_text.addWidget(rest_title)
+        rest_text.addWidget(rest_hint)
+        rest_row.addLayout(rest_text, 1)
+        self._rest_switch = ToggleSwitch(self.settings.rest_reminder, self)
+        rest_row.addWidget(self._rest_switch, 0, Qt.AlignVCenter)
+        layout.addLayout(rest_row)
+
         layout.addWidget(self._field_label("API 地址"))
         self._base_edit = self._make_line_edit("https://api.deepseek.com")
         layout.addWidget(self._base_edit)
@@ -1356,7 +1376,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(self._field_label("小鲸鱼的人设"))
         self._persona_edit = QPlainTextEdit(self)
         self._persona_edit.setFont(ui_font(9))
-        self._persona_edit.setFixedHeight(130)
+        self._persona_edit.setFixedHeight(100)
         self._persona_edit.setTabChangesFocus(True)
         self._persona_edit.setStyleSheet(
             """
@@ -1489,6 +1509,7 @@ class SettingsDialog(QDialog):
         effort_index = self._effort_combo.findData(settings.reasoning_effort)
         self._effort_combo.setCurrentIndex(max(0, effort_index))
         self._effort_combo.setEnabled(settings.thinking)
+        self._rest_switch.setChecked(settings.rest_reminder)
         self._base_edit.setText(settings.base_url)
         self._persona_edit.setPlainText(settings.system_prompt)
 
@@ -1512,6 +1533,9 @@ class SettingsDialog(QDialog):
         settings.model = str(self._model_combo.currentData())
         settings.thinking = self._thinking_switch.isChecked()
         settings.reasoning_effort = str(self._effort_combo.currentData())
+        settings.rest_reminder = self._rest_switch.isChecked()
+        settings.rest_interval_minutes = self.settings.rest_interval_minutes
+        settings.rest_idle_minutes = self.settings.rest_idle_minutes
         settings.system_prompt = self._persona_edit.toPlainText().strip()
         settings.max_context_chars = self.settings.max_context_chars
         settings.chat_position = self.settings.chat_position
@@ -2297,6 +2321,12 @@ class ChatWindow(QWidget):
         if dialog is None or dialog.result_settings is None:
             return
         self.settings = dialog.result_settings
+        pet = self._pet
+        if pet is not None and hasattr(pet, "apply_settings"):
+            try:
+                pet.apply_settings(self.settings)
+            except Exception:
+                pass
         self._refresh_header()
         self._empty.set_key_missing(not self.settings.has_key())
         if self.settings.has_key() and self.settings.key_encrypted:

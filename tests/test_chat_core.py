@@ -102,6 +102,18 @@ class SettingsTests(TempDirMixin, unittest.TestCase):
         settings.api_key = "sk-1234567890abcdef"
         self.assertEqual(settings.masked_key(), "sk-123…cdef")
 
+    def test_rest_settings_round_trip(self) -> None:
+        settings = Settings()
+        settings.rest_reminder = False
+        settings.rest_interval_minutes = 30
+        settings.rest_idle_minutes = 7
+        settings.save()
+
+        loaded = Settings.load()
+        self.assertFalse(loaded.rest_reminder)
+        self.assertEqual(loaded.rest_interval_minutes, 30)
+        self.assertEqual(loaded.rest_idle_minutes, 7)
+
     def test_legacy_plaintext_key_still_loads(self) -> None:
         (self.tmp_path / "settings.json").write_text(
             json.dumps({"api_key": "sk-old-plaintext", "model": "deepseek-flash"}),

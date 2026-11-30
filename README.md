@@ -2,7 +2,7 @@
 
 用 **Python + PyQt5** 写的一只小鲸鱼桌宠。它是真正的 **3D 网格**，不是平面贴图，也不是预渲染的序列帧：启动后可以用鼠标拖动，从正面、侧面、背面、上方观察它。
 
-现在还可以点它头顶的「聊天」，和小鲸鱼聊聊天、看思考过程、翻以前的对话。
+现在还可以点它头顶的「聊天」，和小鲸鱼聊聊天、看思考过程、翻以前的对话。坐久了它也会在连续用屏幕一小时后冒泡，提醒你休息一下眼睛。
 
 只依赖 PyQt5，**不需要 OpenGL、numpy、Blender 或任何模型文件**，在 VSCode 里直接运行即可。
 
@@ -162,6 +162,19 @@ z = center_z + lift * u²
 - 非 Windows 或 DPAPI 不可用时，会退化为明文保存，设置弹窗里会明确提示；
 - 不管有没有加密，都不要把 `settings.json` 或 `data\` 提交、打包分享；`.gitignore` 已经忽略了 `data/`。
 
+## 眼睛休息提醒
+
+小鲸鱼会记录连续使用屏幕的时间：
+
+- 连续使用满 **60 分钟**，头顶会冒一个气泡，提醒你抬头看看远处、休息一下；
+- 键盘/鼠标空闲超过 **5 分钟**，认为你离开了，自动重新计时；
+- 提醒后重新计时，不会每分钟都弹；
+- 可以在 ⚙ 设置里的「眼睛休息提醒」随时关掉。
+
+> Windows 下用系统 `GetLastInputInfo` 检测全局空闲；macOS / Linux 没有全局输入检测，会按程序运行时间计算。如果长时间只是看视频、没有键鼠操作，Windows 会把它当成离开，提醒可能不会触发——这种情况可以回来动一下鼠标，或者临时关掉提醒。
+
+## 直接运行（VSCode）
+
 ## 直接运行（VSCode）
 
 项目里已经准备好 `.venv`（Python 3.7 + PyQt5 5.15.4），按下面步骤即可：
@@ -267,13 +280,15 @@ whale_pet/
 ├─ whale_effects.py         # 拍拍 / 喂鱼 / 喷水 / 转圈特效
 ├─ whale_chat.py            # 聊天窗、消息气泡、历史抽屉、设置弹窗
 ├─ whale_api.py             # DeepSeek 流式接口（标准库 urllib + QThread）
+├─ whale_rest.py            # 连续用屏幕 / 空闲检测与休息提醒
 ├─ whale_store.py           # 对话框 / 历史记录存储
 ├─ whale_config.py          # 设置项与数据目录
 ├─ whale_secret.py          # Windows DPAPI 加密 API Key
 ├─ whale_markdown.py        # 轻量 Markdown → Qt 富文本
 ├─ tests/
 │  ├─ test_chat_core.py     # 设置、存储、Markdown、SSE 解析测试
-│  └─ test_chat_stream.py   # 本地假服务端：流式 / 停止 / 窗口发送链路
+│  ├─ test_chat_stream.py   # 本地假服务端：流式 / 停止 / 窗口发送链路
+│  └─ test_rest_reminder.py # 连续用屏幕 / 空闲重置逻辑
 ├─ render_chat_preview.py   # 生成聊天界面预览图（开发用）
 ├─ preview_chat.png         # 聊天界面预览
 ├─ preview_chat_history.png # 历史目录预览
@@ -372,7 +387,8 @@ cd whale_pet
 ```
 
 - `tests/test_chat_core.py`：设置读写、对话存储、Markdown 渲染、SSE 解析；
-- `tests/test_chat_stream.py`：流式回答、停止生成、聊天窗发送并保存的完整链路。
+- `tests/test_chat_stream.py`：流式回答、停止生成、聊天窗发送并保存的完整链路；
+- `tests/test_rest_reminder.py`：连续用屏幕计时、空闲重置和提醒文案。
 
 如果是在没有桌面的环境（CI / 远程终端）里跑，先设置：
 

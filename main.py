@@ -10,6 +10,7 @@ DeepSeek 小鲸鱼桌宠 · 3D 版
     · 纯 PyQt5 + QPainter 软件渲染，不需要 OpenGL、numpy 或模型文件
     · 透明背景、右下角启动、始终置顶、无任务栏图标
     · 支持和小鲸鱼聊天：流式回答、思考过程、历史对话、深度思考
+    · 连续用屏幕 1 小时会冒泡提醒休息眼睛
     · 支持拍拍、喂鱼、喷水、转圈四种互动
 
 操作：
@@ -34,16 +35,29 @@ from PyQt5.QtCore import (
     QPoint,
     QPointF,
     QPropertyAnimation,
-    QRect,
     QRectF,
     Qt,
     QTimer,
 )
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPen, QPolygonF
+from PyQt5.QtGui import (
+    QAbstractTextDocumentLayout,
+    QColor,
+    QFont,
+    QFontMetrics,
+    QImage,
+    QPainter,
+    QPalette,
+    QPen,
+    QPolygonF,
+    QTextDocument,
+    QTextOption,
+)
 from PyQt5.QtWidgets import QApplication, QMenu, QWidget
 
 from whale3d import draw_shadow, face_anchors, get_renderer
+from whale_config import Settings
 from whale_effects import WhaleEffects
+from whale_rest import RestReminder, windows_idle_seconds
 
 # ---------------------------------------------------------------------------
 # 可调参数
@@ -145,6 +159,10 @@ class WhalePet(QWidget):
         self._thinking = False
         self._thinking_since = 0.0
 
+        # 连续用屏幕提醒
+        self._settings = Settings.load()
+        self._rest = RestReminder(self._settings)
+
         self._timer = QTimer(self)
         self._timer.setInterval(33)       # 约 30 FPS；待机时只重绘缓存，很轻
         self._timer.timeout.connect(self._tick)
@@ -193,6 +211,12 @@ class WhalePet(QWidget):
             need_update = True
         if now < self._hint_until:
             need_update = True
+
+        if not self._thinking:
+            reminder = self._rest.update(now, windows_idle_seconds())
+            if reminder:
+                self.say(reminder, 10.0)
+                need_update = True
 
         if self._thinking:
             need_update = True
@@ -341,17 +365,23 @@ class WhalePet(QWidget):
 
         font = QFont("Microsoft YaHei UI", 9)
         font.setStyleStrategy(QFont.PreferAntialias)
-        metrics = QFontMetrics(font)
         max_text_w = 268.0
         pad_x = 14.0
         pad_y = 8.0
-        bounds = metrics.boundingRect(
-            QRect(0, 0, int(max_text_w), 600),
-            int(Qt.TextWordWrap),
-            text,
-        )
-        text_w = min(max_text_w, max(40, bounds.width()))
-        text_h = max(16, bounds.height())
+
+        # 用 QTextDocument 而不是 drawText 自动换行：中文没有空格，
+        # drawText 的 TextWordWrap 容易把长句直接裁掉。
+        doc = QTextDocument()
+        doc.setDocumentMargin(0)
+        doc.setDefaultFont(font)
+        option = QTextOption()
+        option.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        doc.setDefaultTextOption(option)
+        doc.setPlainText(text)
+        doc.setTextWidth(max_text_w)
+        text_w = min(max_text_w, max(40.0, doc.idealWidth()))
+        doc.setTextWidth(text_w)
+        text_h = max(16.0, doc.size().height())
         box_w = text_w + pad_x * 2.0
         box_h = text_h + pad_y * 2.0
 
@@ -383,9 +413,12 @@ class WhalePet(QWidget):
         painter.drawRoundedRect(box, 14.0, 14.0)
         painter.drawPolygon(tail)
 
-        painter.setFont(font)
-        painter.setPen(QColor(61, 72, 112, 248))
-        painter.drawText(box, Qt.AlignCenter | int(Qt.TextWordWrap), text)
+        ctx = QAbstractTextDocumentLayout.PaintContext()
+        ctx.palette.setColor(QPalette.Text, QColor(61, 72, 112, 248))
+        painter.save()
+        painter.translate(left + pad_x, top + pad_y)
+        doc.documentLayout().draw(painter, ctx)
+        painter.restore()
         painter.restore()
 
     def _draw_hint(self, painter: QPainter) -> None:
@@ -630,6 +663,11 @@ class WhalePet(QWidget):
             self._speech_text = ""
             self._speech_until = 0.0
         self.update()
+
+    def apply_settings(self, settings: Settings) -> None:
+        """聊天设置保存后同步休息提醒开关。"""
+        self._settings = settings
+        self._rest.configure_from_settings(settings)
 
     def celebrate(self) -> None:
         if not self._effects.active:
