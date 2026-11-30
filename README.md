@@ -2,7 +2,7 @@
 
 用 **Python + PyQt5** 写的一只小鲸鱼桌宠。它是真正的 **3D 网格**，不是平面贴图，也不是预渲染的序列帧：启动后可以用鼠标拖动，从正面、侧面、背面、上方观察它。
 
-现在还可以点它头顶的「聊天」，和小鲸鱼聊聊天、看思考过程、翻以前的对话。坐久了它也会在连续用屏幕一小时后冒泡，提醒你休息一下眼睛。
+现在还可以点它头顶的「聊天」，和小鲸鱼聊聊天、看思考过程、翻以前的对话。坐久了它也会在连续用屏幕一小时后冒泡，提醒你休息一下眼睛；DeepSeek 峰谷切换前还会提醒你省点钱。
 
 只依赖 PyQt5，**不需要 OpenGL、numpy、Blender 或任何模型文件**，在 VSCode 里直接运行即可。
 
@@ -173,7 +173,25 @@ z = center_z + lift * u²
 
 > Windows 下用系统 `GetLastInputInfo` 检测全局空闲；macOS / Linux 没有全局输入检测，会按程序运行时间计算。如果长时间只是看视频、没有键鼠操作，Windows 会把它当成离开，提醒可能不会触发——这种情况可以回来动一下鼠标，或者临时关掉提醒。
 
-## 直接运行（VSCode）
+## 峰谷价提醒
+
+小鲸鱼会按照 DeepSeek API 的峰谷时段提醒你：
+
+- **高峰时段**：北京时间周一至周五 `09:00-12:00`、`14:00-18:00`（不含中国法定节假日）；
+- **空闲时段**：其余时间，包括周末和法定节假日，价格约为高峰的一半。
+
+一天里的四个切换点都会在 **前 60 分钟** 冒泡提醒：
+
+| 提醒时间 | 内容 |
+| --- | --- |
+| 08:00 | 距离 **峰价** 还有 1 小时 |
+| 11:00 | 距离 **谷价** 还有 1 小时 |
+| 13:00 | 距离 **峰价** 还有 1 小时 |
+| 17:00 | 距离 **谷价** 还有 1 小时 |
+
+到 09:00 / 12:00 / 14:00 / 18:00 真正切换时，小鲸鱼会转一圈（纯卖萌）。周末和节假日不会误报；2026 年的法定节假日已按 [国务院办公厅 2026 年安排](https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm) 内置，2027 年安排公布后需要更新 `whale_price.py` 里的 `HOLIDAYS_2026`。
+
+> 价格和时段以 [DeepSeek 模型与价格页](https://api-docs.deepseek.com/zh-cn/quick_start/pricing) 为准；如果官方调整了时段，改 `whale_price.py` 顶部的 `PEAK_RANGES` 即可。
 
 ## 直接运行（VSCode）
 
@@ -281,6 +299,7 @@ whale_pet/
 ├─ whale_chat.py            # 聊天窗、消息气泡、历史抽屉、设置弹窗
 ├─ whale_api.py             # DeepSeek 流式接口（标准库 urllib + QThread）
 ├─ whale_rest.py            # 连续用屏幕 / 空闲检测与休息提醒
+├─ whale_price.py           # DeepSeek 峰谷时段与切换提醒
 ├─ whale_store.py           # 对话框 / 历史记录存储
 ├─ whale_config.py          # 设置项与数据目录
 ├─ whale_secret.py          # Windows DPAPI 加密 API Key
@@ -288,7 +307,8 @@ whale_pet/
 ├─ tests/
 │  ├─ test_chat_core.py     # 设置、存储、Markdown、SSE 解析测试
 │  ├─ test_chat_stream.py   # 本地假服务端：流式 / 停止 / 窗口发送链路
-│  └─ test_rest_reminder.py # 连续用屏幕 / 空闲重置逻辑
+│  ├─ test_rest_reminder.py # 连续用屏幕 / 空闲重置逻辑
+│  └─ test_price_reminder.py # 峰谷时段 / 节假日 / 切换提醒
 ├─ render_chat_preview.py   # 生成聊天界面预览图（开发用）
 ├─ preview_chat.png         # 聊天界面预览
 ├─ preview_chat_history.png # 历史目录预览
@@ -388,7 +408,8 @@ cd whale_pet
 
 - `tests/test_chat_core.py`：设置读写、对话存储、Markdown 渲染、SSE 解析；
 - `tests/test_chat_stream.py`：流式回答、停止生成、聊天窗发送并保存的完整链路；
-- `tests/test_rest_reminder.py`：连续用屏幕计时、空闲重置和提醒文案。
+- `tests/test_rest_reminder.py`：连续用屏幕计时、空闲重置和提醒文案；
+- `tests/test_price_reminder.py`：峰谷时段、2026 节假日、四个切换点和提醒去重。
 
 如果是在没有桌面的环境（CI / 远程终端）里跑，先设置：
 

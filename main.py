@@ -11,6 +11,7 @@ DeepSeek 小鲸鱼桌宠 · 3D 版
     · 透明背景、右下角启动、始终置顶、无任务栏图标
     · 支持和小鲸鱼聊天：流式回答、思考过程、历史对话、深度思考
     · 连续用屏幕 1 小时会冒泡提醒休息眼睛
+    · 峰价/谷价切换前 1 小时提醒，切换时转圈
     · 支持拍拍、喂鱼、喷水、转圈四种互动
 
 操作：
@@ -57,6 +58,7 @@ from PyQt5.QtWidgets import QApplication, QMenu, QWidget
 from whale3d import draw_shadow, face_anchors, get_renderer
 from whale_config import Settings
 from whale_effects import WhaleEffects
+from whale_price import PriceReminder
 from whale_rest import RestReminder, windows_idle_seconds
 
 # ---------------------------------------------------------------------------
@@ -162,6 +164,7 @@ class WhalePet(QWidget):
         # 连续用屏幕提醒
         self._settings = Settings.load()
         self._rest = RestReminder(self._settings)
+        self._price = PriceReminder()
 
         self._timer = QTimer(self)
         self._timer.setInterval(33)       # 约 30 FPS；待机时只重绘缓存，很轻
@@ -216,6 +219,13 @@ class WhalePet(QWidget):
             reminder = self._rest.update(now, windows_idle_seconds())
             if reminder:
                 self.say(reminder, 10.0)
+                need_update = True
+            price_update = self._price.update()
+            if price_update.message:
+                self.say(price_update.message, 10.0)
+                need_update = True
+            if price_update.spin:
+                self._trigger_effect("spin")
                 need_update = True
 
         if self._thinking:
