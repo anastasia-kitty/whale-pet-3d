@@ -164,7 +164,7 @@ class WhalePet(QWidget):
         # 连续用屏幕提醒
         self._settings = Settings.load()
         self._rest = RestReminder(self._settings)
-        self._price = PriceReminder()
+        self._price = PriceReminder(self._settings)
 
         self._timer = QTimer(self)
         self._timer.setInterval(33)       # 约 30 FPS；待机时只重绘缓存，很轻
@@ -675,9 +675,10 @@ class WhalePet(QWidget):
         self.update()
 
     def apply_settings(self, settings: Settings) -> None:
-        """聊天设置保存后同步休息提醒开关。"""
+        """聊天设置保存后同步休息/峰谷提醒开关。"""
         self._settings = settings
         self._rest.configure_from_settings(settings)
+        self._price.configure_from_settings(settings)
 
     def celebrate(self) -> None:
         if not self._effects.active:

@@ -7,6 +7,7 @@ import sys
 import unittest
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -119,6 +120,14 @@ class PriceReminderTests(unittest.TestCase):
         update = reminder.update(at(2026, 10, 1, 8, 0))
         self.assertIsNone(update.message)
         self.assertFalse(update.spin)
+
+    def test_disabled_setting_silences_everything(self) -> None:
+        reminder = PriceReminder(SimpleNamespace(price_reminder=False))
+        self.assertFalse(reminder.enabled)
+        morning = reminder.update(at(2026, 11, 30, 8, 0))
+        self.assertFalse(morning)
+        switch = reminder.update(at(2026, 11, 30, 9, 0, 1))
+        self.assertFalse(switch)
 
 
 if __name__ == "__main__":

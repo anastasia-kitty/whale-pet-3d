@@ -1226,7 +1226,7 @@ class SettingsDialog(QDialog):
         )
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_NoSystemBackground, True)
-        self.setFixedSize(480, 700)
+        self.setFixedSize(480, 720)
         self.setWindowModality(Qt.ApplicationModal)
         self._build_ui()
         self._load(settings)
@@ -1250,9 +1250,11 @@ class SettingsDialog(QDialog):
 
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(SHADOW + 16, SHADOW + 12, SHADOW + 16, SHADOW + 14)
-        layout.setSpacing(8)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(
+            SHADOW + 16, SHADOW + 12, SHADOW + 16, SHADOW + 14
+        )
+        outer.setSpacing(8)
 
         title_row = QHBoxLayout()
         title = QLabel("小鲸鱼设置", self)
@@ -1263,8 +1265,14 @@ class SettingsDialog(QDialog):
         close_button = IconButton("✕", "关闭", danger=True, parent=self)
         close_button.clicked.connect(self.reject)
         title_row.addWidget(close_button)
-        layout.addLayout(title_row)
-        layout.addSpacing(2)
+        outer.addLayout(title_row)
+        outer.addSpacing(2)
+
+        body = QWidget(self)
+        body.setStyleSheet("background: transparent;")
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
 
         self._key_edit = self._make_line_edit("sk-…")
         layout.addWidget(self._field_label("API Key"))
@@ -1369,6 +1377,25 @@ class SettingsDialog(QDialog):
         rest_row.addWidget(self._rest_switch, 0, Qt.AlignVCenter)
         layout.addLayout(rest_row)
 
+        price_row = QHBoxLayout()
+        price_row.setSpacing(10)
+        price_text = QVBoxLayout()
+        price_text.setSpacing(1)
+        price_title = QLabel("峰谷价提醒", self)
+        price_title.setFont(ui_font(10, bold=True))
+        price_title.setStyleSheet("color:%s;" % INK)
+        price_hint = QLabel(
+            "峰价/谷价切换前 1 小时提醒，到点小鲸鱼会转一圈", self
+        )
+        price_hint.setFont(ui_font(8))
+        price_hint.setStyleSheet("color:%s;" % MUTED)
+        price_text.addWidget(price_title)
+        price_text.addWidget(price_hint)
+        price_row.addLayout(price_text, 1)
+        self._price_switch = ToggleSwitch(self.settings.price_reminder, self)
+        price_row.addWidget(self._price_switch, 0, Qt.AlignVCenter)
+        layout.addLayout(price_row)
+
         layout.addWidget(self._field_label("API 地址"))
         self._base_edit = self._make_line_edit("https://api.deepseek.com")
         layout.addWidget(self._base_edit)
@@ -1376,7 +1403,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(self._field_label("小鲸鱼的人设"))
         self._persona_edit = QPlainTextEdit(self)
         self._persona_edit.setFont(ui_font(9))
-        self._persona_edit.setFixedHeight(100)
+        self._persona_edit.setFixedHeight(80)
         self._persona_edit.setTabChangesFocus(True)
         self._persona_edit.setStyleSheet(
             """
@@ -1406,7 +1433,24 @@ class SettingsDialog(QDialog):
         test_row.addWidget(self._test_status, 1)
         layout.addLayout(test_row)
 
-        layout.addStretch(1)
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setStyleSheet(
+            """
+            QScrollArea { background: transparent; border: none; }
+            QScrollBar:vertical { background:transparent; width:8px; margin:2px; }
+            QScrollBar::handle:vertical {
+                background:#D5DDF5; border-radius:4px; min-height:28px;
+            }
+            QScrollBar::handle:vertical:hover { background:#B8C3E8; }
+            QScrollBar::add-line, QScrollBar::sub-line { height:0; }
+            """
+        )
+        scroll.setWidget(body)
+        outer.addWidget(scroll, 1)
+
         button_row = QHBoxLayout()
         button_row.setSpacing(10)
         button_row.addStretch(1)
@@ -1432,7 +1476,7 @@ class SettingsDialog(QDialog):
         )
         save_button.clicked.connect(self._save)
         button_row.addWidget(save_button)
-        layout.addLayout(button_row)
+        outer.addLayout(button_row)
 
     def _field_label(self, text: str) -> QLabel:
         label = QLabel(text, self)
@@ -1510,6 +1554,7 @@ class SettingsDialog(QDialog):
         self._effort_combo.setCurrentIndex(max(0, effort_index))
         self._effort_combo.setEnabled(settings.thinking)
         self._rest_switch.setChecked(settings.rest_reminder)
+        self._price_switch.setChecked(settings.price_reminder)
         self._base_edit.setText(settings.base_url)
         self._persona_edit.setPlainText(settings.system_prompt)
 
@@ -1536,6 +1581,7 @@ class SettingsDialog(QDialog):
         settings.rest_reminder = self._rest_switch.isChecked()
         settings.rest_interval_minutes = self.settings.rest_interval_minutes
         settings.rest_idle_minutes = self.settings.rest_idle_minutes
+        settings.price_reminder = self._price_switch.isChecked()
         settings.system_prompt = self._persona_edit.toPlainText().strip()
         settings.max_context_chars = self.settings.max_context_chars
         settings.chat_position = self.settings.chat_position

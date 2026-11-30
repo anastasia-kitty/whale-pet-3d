@@ -107,12 +107,14 @@ class SettingsTests(TempDirMixin, unittest.TestCase):
         settings.rest_reminder = False
         settings.rest_interval_minutes = 30
         settings.rest_idle_minutes = 7
+        settings.price_reminder = False
         settings.save()
 
         loaded = Settings.load()
         self.assertFalse(loaded.rest_reminder)
         self.assertEqual(loaded.rest_interval_minutes, 30)
         self.assertEqual(loaded.rest_idle_minutes, 7)
+        self.assertFalse(loaded.price_reminder)
 
     def test_legacy_plaintext_key_still_loads(self) -> None:
         (self.tmp_path / "settings.json").write_text(

@@ -141,14 +141,32 @@ class PriceUpdate:
 
 
 class PriceReminder:
-    def __init__(self, advance_minutes: int = 60) -> None:
+    def __init__(self, settings=None, advance_minutes: int = 60) -> None:
         self._advance = max(1, int(advance_minutes)) * 60
+        self._enabled = True
         self._last_peak = None  # type: Optional[bool]
         self._reminded_key = None  # type: Optional[Tuple[str, str]]
+        if settings is not None:
+            self.configure_from_settings(settings)
+
+    @property
+    def enabled(self) -> bool:
+        return self._enabled
+
+    def configure_from_settings(self, settings) -> None:
+        new_enabled = bool(getattr(settings, "price_reminder", True))
+        if not new_enabled or not self._enabled:
+            # 关闭或重新打开时重置状态，避免恢复时补转一圈
+            self._last_peak = None
+            self._reminded_key = None
+        self._enabled = new_enabled
 
     def update(self, now: Optional[datetime] = None) -> PriceUpdate:
-        local = _to_beijing(now or datetime.now(BEIJING))
         result = PriceUpdate()
+        if not self._enabled:
+            return result
+
+        local = _to_beijing(now or datetime.now(BEIJING))
         peak = is_peak(local)
 
         if self._last_peak is None:
