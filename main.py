@@ -12,6 +12,7 @@ DeepSeek 小鲸鱼桌宠 · 3D 版
     · 支持和小鲸鱼聊天：流式回答、思考过程、历史对话、深度思考
     · 迷你日程表：按日期填写上午 / 下午 / 晚上计划
     · 连续用屏幕 1 小时会冒泡提醒休息眼睛
+    · 每 90 分钟提醒喝几口水
     · 峰价/谷价切换前 1 小时提醒，切换时转圈
     · 支持拍拍、喂鱼、喷水、转圈四种互动
 
@@ -60,7 +61,7 @@ from whale3d import draw_shadow, face_anchors, get_renderer
 from whale_config import Settings
 from whale_effects import WhaleEffects
 from whale_price import PriceReminder
-from whale_rest import RestReminder, windows_idle_seconds
+from whale_rest import RestReminder, WaterReminder, windows_idle_seconds
 from whale_schedule import ScheduleStore, current_period, period_key
 
 # ---------------------------------------------------------------------------
@@ -169,6 +170,7 @@ class WhalePet(QWidget):
         # 连续用屏幕提醒
         self._settings = Settings.load()
         self._rest = RestReminder(self._settings)
+        self._water = WaterReminder(self._settings)
         self._price = PriceReminder(self._settings)
 
         # 日程提醒：启动/时段切换时冒泡，需要点击确认
@@ -236,9 +238,14 @@ class WhalePet(QWidget):
             self._check_schedule()
 
         if not self._thinking:
-            reminder = self._rest.update(now, windows_idle_seconds())
+            idle = windows_idle_seconds()
+            reminder = self._rest.update(now, idle)
             if reminder:
                 self.say(reminder, 10.0, priority=50)
+                need_update = True
+            water = self._water.update(now, idle)
+            if water:
+                self.say(water, 12.0, priority=45)
                 need_update = True
             price_update = self._price.update()
             if price_update.message:
@@ -851,6 +858,7 @@ class WhalePet(QWidget):
         """聊天设置保存后同步休息/峰谷提醒开关。"""
         self._settings = settings
         self._rest.configure_from_settings(settings)
+        self._water.configure_from_settings(settings)
         self._price.configure_from_settings(settings)
 
     def celebrate(self) -> None:

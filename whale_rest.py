@@ -179,9 +179,49 @@ class RestReminder:
         self._last = time.monotonic()
 
 
+DEFAULT_WATER_MINUTES = 90
+_WATER_MESSAGES = (
+    "喝水时间到啦～去倒杯温水，小口喝几口吧～",
+    "补充水分时间～别等渴了才喝，喝几口再继续吧～",
+    "小鲸鱼提醒：水杯该续上啦，喝几口温水再忙～",
+)
+
+
+class WaterReminder(RestReminder):
+    """喝水提醒：默认每 90 分钟一次，空闲 5 分钟重新计时。"""
+
+    def __init__(self, settings=None) -> None:
+        super().__init__()
+        if settings is not None:
+            self.configure_from_settings(settings)
+        else:
+            self.configure(
+                interval_minutes=DEFAULT_WATER_MINUTES,
+                idle_minutes=DEFAULT_IDLE_MINUTES,
+            )
+
+    def configure_from_settings(self, settings) -> None:
+        self.configure(
+            enabled=bool(getattr(settings, "water_reminder", True)),
+            interval_minutes=float(
+                getattr(settings, "water_interval_minutes", DEFAULT_WATER_MINUTES)
+            ),
+            idle_minutes=float(
+                getattr(settings, "rest_idle_minutes", DEFAULT_IDLE_MINUTES)
+            ),
+        )
+
+    def _next_message(self) -> str:
+        template = _WATER_MESSAGES[self._message_index % len(_WATER_MESSAGES)]
+        self._message_index += 1
+        return template
+
+
 __all__ = [
     "DEFAULT_IDLE_MINUTES",
     "DEFAULT_INTERVAL_MINUTES",
+    "DEFAULT_WATER_MINUTES",
     "RestReminder",
+    "WaterReminder",
     "windows_idle_seconds",
 ]

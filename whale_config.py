@@ -164,6 +164,8 @@ class Settings:
         self.rest_interval_minutes = 60         # type: int
         self.rest_idle_minutes = 5              # type: int
         self.price_reminder = True              # type: bool
+        self.water_reminder = True              # type: bool
+        self.water_interval_minutes = 90        # type: int
         # 以下两个只在内存里用，不写进 JSON
         self.key_encrypted = False              # type: bool
         self.key_load_error = False             # type: bool
@@ -200,6 +202,7 @@ class Settings:
             "first_run_done",
             "rest_interval_minutes",
             "rest_idle_minutes",
+            "water_interval_minutes",
         ):
             if key in raw and raw[key] is not None:
                 setattr(settings, key, raw[key])
@@ -209,6 +212,8 @@ class Settings:
             settings.rest_reminder = bool(raw["rest_reminder"])
         if "price_reminder" in raw and raw["price_reminder"] is not None:
             settings.price_reminder = bool(raw["price_reminder"])
+        if "water_reminder" in raw and raw["water_reminder"] is not None:
+            settings.water_reminder = bool(raw["water_reminder"])
 
         # 容错：旧的或手改坏的值回退到默认
         if settings.model not in dict(MODEL_CHOICES):
@@ -231,6 +236,10 @@ class Settings:
             1 <= settings.rest_idle_minutes <= 120
         ):
             settings.rest_idle_minutes = 5
+        if not isinstance(settings.water_interval_minutes, int) or not (
+            30 <= settings.water_interval_minutes <= 240
+        ):
+            settings.water_interval_minutes = 90
         return settings
 
     def to_dict(self) -> Dict[str, Any]:
@@ -247,6 +256,8 @@ class Settings:
             "rest_interval_minutes": self.rest_interval_minutes,
             "rest_idle_minutes": self.rest_idle_minutes,
             "price_reminder": self.price_reminder,
+            "water_reminder": self.water_reminder,
+            "water_interval_minutes": self.water_interval_minutes,
         }  # type: Dict[str, Any]
 
         token = whale_secret.protect(self.api_key) if self.api_key else None
@@ -278,6 +289,8 @@ class Settings:
         other.rest_interval_minutes = self.rest_interval_minutes
         other.rest_idle_minutes = self.rest_idle_minutes
         other.price_reminder = self.price_reminder
+        other.water_reminder = self.water_reminder
+        other.water_interval_minutes = self.water_interval_minutes
         other.key_encrypted = self.key_encrypted
         other.key_load_error = self.key_load_error
         return other

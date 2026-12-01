@@ -1396,6 +1396,23 @@ class SettingsDialog(QDialog):
         price_row.addWidget(self._price_switch, 0, Qt.AlignVCenter)
         layout.addLayout(price_row)
 
+        water_row = QHBoxLayout()
+        water_row.setSpacing(10)
+        water_text = QVBoxLayout()
+        water_text.setSpacing(1)
+        water_title = QLabel("喝水提醒", self)
+        water_title.setFont(ui_font(10, bold=True))
+        water_title.setStyleSheet("color:%s;" % INK)
+        water_hint = QLabel("每 90 分钟提醒喝几口水，忙起来也不忘补水", self)
+        water_hint.setFont(ui_font(8))
+        water_hint.setStyleSheet("color:%s;" % MUTED)
+        water_text.addWidget(water_title)
+        water_text.addWidget(water_hint)
+        water_row.addLayout(water_text, 1)
+        self._water_switch = ToggleSwitch(self.settings.water_reminder, self)
+        water_row.addWidget(self._water_switch, 0, Qt.AlignVCenter)
+        layout.addLayout(water_row)
+
         layout.addWidget(self._field_label("API 地址"))
         self._base_edit = self._make_line_edit("https://api.deepseek.com")
         layout.addWidget(self._base_edit)
@@ -1555,6 +1572,7 @@ class SettingsDialog(QDialog):
         self._effort_combo.setEnabled(settings.thinking)
         self._rest_switch.setChecked(settings.rest_reminder)
         self._price_switch.setChecked(settings.price_reminder)
+        self._water_switch.setChecked(settings.water_reminder)
         self._base_edit.setText(settings.base_url)
         self._persona_edit.setPlainText(settings.system_prompt)
 
@@ -1582,6 +1600,8 @@ class SettingsDialog(QDialog):
         settings.rest_interval_minutes = self.settings.rest_interval_minutes
         settings.rest_idle_minutes = self.settings.rest_idle_minutes
         settings.price_reminder = self._price_switch.isChecked()
+        settings.water_reminder = self._water_switch.isChecked()
+        settings.water_interval_minutes = self.settings.water_interval_minutes
         settings.system_prompt = self._persona_edit.toPlainText().strip()
         settings.max_context_chars = self.settings.max_context_chars
         settings.chat_position = self.settings.chat_position

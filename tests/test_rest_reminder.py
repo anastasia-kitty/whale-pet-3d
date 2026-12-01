@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from whale_rest import RestReminder  # noqa: E402
+from whale_rest import RestReminder, WaterReminder  # noqa: E402
 
 
 class RestReminderTests(unittest.TestCase):
@@ -66,6 +66,28 @@ class RestReminderTests(unittest.TestCase):
         # 模拟挂起 100 秒后才恢复，一次最多只补记 5 秒
         self.assertIsNone(reminder.update(100.0, 0.0))
         self.assertLessEqual(reminder.elapsed_seconds, 5.0)
+
+    def test_water_reminder_defaults_to_90_minutes(self) -> None:
+        reminder = WaterReminder()
+        self.assertTrue(reminder.enabled)
+        self.assertEqual(reminder.interval_seconds, 90 * 60)
+
+    def test_water_reminder_fires_and_can_be_disabled(self) -> None:
+        settings = SimpleNamespace(
+            water_reminder=True,
+            water_interval_minutes=90,
+            rest_idle_minutes=5,
+        )
+        reminder = WaterReminder(settings)
+        reminder._last = 0.0
+        reminder._elapsed = reminder.interval_seconds - 0.1
+        message = reminder.update(0.2, 0.0)
+        self.assertIn("喝水", message or "")
+
+        settings.water_reminder = False
+        reminder.configure_from_settings(settings)
+        self.assertFalse(reminder.enabled)
+        self.assertIsNone(reminder.update(99999.0, 0.0))
 
 
 if __name__ == "__main__":
