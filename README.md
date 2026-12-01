@@ -202,6 +202,10 @@ z = center_z + lift * u²
 
 ## 峰谷价提醒
 
+![峰谷价提醒气泡](preview_price.png)
+
+> 17:00 的谷价提醒气泡，约 10 秒后自动消失。
+
 小鲸鱼会按照 DeepSeek API 的峰谷时段提醒你：
 
 - **高峰时段**：北京时间周一至周五 `09:00-12:00`、`14:00-18:00`（不含中国法定节假日）；
@@ -342,12 +346,12 @@ whale_pet/
 │  ├─ test_price_reminder.py # 峰谷时段 / 节假日 / 切换提醒
 │  ├─ test_schedule.py      # 日程数据 / 时段判断
 │  └─ test_bubble_queue.py  # 日程优先 / 倒计时排队
-├─ preview_schedule.png     # 迷你日程表预览
 ├─ render_chat_preview.py   # 生成聊天界面预览图（开发用）
 ├─ preview_chat.png         # 聊天界面预览
 ├─ preview_chat_history.png # 历史目录预览
 ├─ preview_chat_settings.png # 设置弹窗预览
 ├─ preview_schedule.png     # 迷你日程表预览
+├─ preview_price.png        # 峰谷价提醒气泡预览
 ├─ spin_sheet.png           # 预渲染的 36 帧 3D 转台动画
 ├─ render_preview_3d.py     # 生成桌面图 / 多角度图（开发用）
 ├─ render_interaction_preview.py # 生成互动效果图（开发用）
