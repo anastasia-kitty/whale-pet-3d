@@ -16,6 +16,7 @@ from PyQt5.QtCore import QPoint, QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPen
 from PyQt5.QtWidgets import (
     QApplication,
+    QDialog,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -38,8 +39,12 @@ from whale_chat import (
     SHADOW,
     WHITE,
     IconButton,
+    ToggleSwitch,
     ui_font,
 )
+from whale_config import Settings
+from whale_cycle import CycleStore, CycleStorageError
+from whale_cycle_dialog import CycleRecordDialog
 from whale_schedule import (
     SLOTS,
     WEEKDAY_NAMES,
@@ -56,6 +61,7 @@ class DayCell(QWidget):
         has_plan: bool,
         selected: bool,
         today: bool,
+        cycle_mark: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -63,8 +69,11 @@ class DayCell(QWidget):
         self.has_plan = has_plan
         self.selected = selected
         self.today = today
+        self.cycle_mark = cycle_mark
         self.setFixedHeight(38)
         self.setCursor(Qt.PointingHandCursor)
+        if cycle_mark:
+            self.setToolTip("日记：已记录")
 
     def mouseReleaseEvent(self, event) -> None:
         if event.button() == Qt.LeftButton and self.rect().contains(event.pos()):
@@ -90,6 +99,13 @@ class DayCell(QWidget):
         painter.setPen(QPen(border, 1.0))
         painter.setBrush(fill)
         painter.drawRoundedRect(rect, 9, 9)
+
+        if self.cycle_mark:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(255, 145, 178, 62))
+            painter.drawEllipse(rect.adjusted(1.5, 1.5, -1.5, -1.5))
+            painter.setBrush(QColor(255, 190, 208, 42))
+            painter.drawEllipse(rect.adjusted(-1.0, 3.0, 1.0, -3.0))
 
         painter.setPen(text_color)
         painter.setFont(ui_font(9, bold=self.selected or self.today))
@@ -134,7 +150,13 @@ class DragHeader(QWidget):
 
 
 class ScheduleWindow(QWidget):
-    def __init__(self, store: ScheduleStore, pet=None) -> None:
+    def __init__(
+        self,
+        store: ScheduleStore,
+        pet=None,
+        settings: Optional[Settings] = None,
+        cycle_store: Optional[CycleStore] = None,
+    ) -> None:
         super().__init__(
             None,
             Qt.FramelessWindowHint
@@ -147,6 +169,9 @@ class ScheduleWindow(QWidget):
         self.setFixedSize(480, 720)
         self._store = store
         self._pet = pet
+        self._settings = settings or Settings.load()
+        self._cycle_store = cycle_store or CycleStore()
+        self._cycle_visible = False
         self._today = datetime.date.today()
         self._month = self._today.replace(day=1)
         self._selected = self._today
@@ -226,10 +251,40 @@ class ScheduleWindow(QWidget):
             self._grid.setColumnStretch(column, 1)
         layout.addLayout(self._grid)
 
+        selected_row = QHBoxLayout()
+        selected_row.setSpacing(7)
         self._selected_label = QLabel("", self)
         self._selected_label.setFont(ui_font(9, bold=True))
         self._selected_label.setStyleSheet("color:%s;" % INK_SOFT)
-        layout.addWidget(self._selected_label)
+        selected_row.addWidget(self._selected_label, 1)
+
+        self._cycle_button = QPushButton("记录经期", self)
+        self._cycle_button.setCursor(Qt.PointingHandCursor)
+        self._cycle_button.setFont(ui_font(8))
+        self._cycle_button.setFixedSize(72, 26)
+        self._cycle_button.setStyleSheet(
+            """
+            QPushButton {
+                background:#FFF1F5; color:#C05A78; border:1px solid #FFD6E1;
+                border-radius:8px;
+            }
+            QPushButton:hover { background:#FFE6EE; }
+            """
+        )
+        self._cycle_button.clicked.connect(self._open_cycle_dialog)
+        selected_row.addWidget(self._cycle_button)
+
+        diary_label = QLabel("日记", self)
+        diary_label.setFont(ui_font(8))
+        diary_label.setStyleSheet("color:%s;" % MUTED)
+        diary_label.setToolTip("小鲸鱼日记：经期、流量与身体感受（仅本机加密）")
+        selected_row.addWidget(diary_label)
+        self._cycle_switch = ToggleSwitch(self._cycle_visible, self)
+        self._cycle_switch.setToolTip("显示/记录小鲸鱼日记")
+        self._cycle_switch.toggled.connect(self._on_cycle_toggled)
+        selected_row.addWidget(self._cycle_switch)
+        layout.addLayout(selected_row)
+        self._update_cycle_controls()
 
         for slot, label in SLOTS:
             row = QHBoxLayout()
@@ -311,6 +366,9 @@ class ScheduleWindow(QWidget):
         first = self._month
         offset = first.weekday()
         days_in_month = calendar.monthrange(first.year, first.month)[1]
+        cycle_days = (
+            self._cycle_store.marked_days() if self._cycle_visible else set()
+        )
         for index in range(42):
             day_number = index - offset + 1
             if 1 <= day_number <= days_in_month:
@@ -320,6 +378,7 @@ class ScheduleWindow(QWidget):
                     self._store.has_plan(day),
                     day == self._selected,
                     day == self._today,
+                    cycle_mark=day in cycle_days,
                     parent=self,
                 )
                 cell.clicked.connect(self._select_day)
@@ -346,6 +405,77 @@ class ScheduleWindow(QWidget):
         )
         self._status.setText("")
         self._status.setStyleSheet("color:%s;" % MUTED)
+        self._update_cycle_controls()
+
+    def _update_cycle_controls(self) -> None:
+        if not hasattr(self, "_cycle_button"):
+            return
+        self._cycle_switch.blockSignals(True)
+        self._cycle_switch.setChecked(self._cycle_visible)
+        self._cycle_switch.blockSignals(False)
+        self._cycle_button.setVisible(self._cycle_visible)
+        record = (
+            self._cycle_store.record_for_day(self._selected)
+            if self._cycle_visible
+            else None
+        )
+        self._cycle_button.setText("编辑经期" if record else "记录经期")
+
+    def _settings_ref(self) -> Settings:
+        if self._pet is not None and hasattr(self._pet, "_settings"):
+            return self._pet._settings
+        return self._settings
+
+    def _on_cycle_toggled(self, enabled: bool) -> None:
+        self._cycle_visible = bool(enabled)
+        settings = self._settings_ref()
+        self._settings = settings
+        if self._cycle_visible and not settings.cycle_enabled:
+            settings.cycle_enabled = True
+            try:
+                settings.save()
+            except OSError as exc:
+                self._status.setText("日记开关保存失败：%s" % exc)
+                self._status.setStyleSheet("color:#C0455A;")
+        if self._cycle_visible and self._cycle_store.load_error:
+            QMessageBox.warning(
+                self,
+                "日记读取失败",
+                "这台电脑暂时解不开已有的日记数据，可能来自另一台电脑。",
+            )
+        self._update_cycle_controls()
+        self._rebuild_calendar()
+
+    def refresh_cycle_state(self) -> None:
+        self._settings = self._settings_ref()
+        self._cycle_visible = False
+        self._update_cycle_controls()
+        self._rebuild_calendar()
+
+    def _open_cycle_dialog(self) -> None:
+        if not self._cycle_visible:
+            return
+        existing = self._cycle_store.record_for_day(self._selected)
+        dialog = CycleRecordDialog(self, self._selected, existing)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+        try:
+            if dialog.deleted and existing is not None:
+                self._cycle_store.delete(existing.record_id)
+            elif dialog.result_record is not None:
+                self._cycle_store.upsert(dialog.result_record)
+        except (CycleStorageError, OSError) as exc:
+            QMessageBox.warning(self, "日记保存失败", str(exc))
+            return
+        self._update_cycle_controls()
+        self._rebuild_calendar()
+        if day == self._selected:
+            return
+        if self._dirty:
+            self._save_current(notify=False, refresh=False)
+        self._month = day.replace(day=1)
+        self._load_day(day)
+        self._rebuild_calendar()
 
     def _select_day(self, day: datetime.date) -> None:
         if day == self._selected:
@@ -450,6 +580,9 @@ class ScheduleWindow(QWidget):
 
     # ------------------------------------------------------------------
     def open_window(self) -> None:
+        self._settings = self._settings_ref()
+        self._cycle_visible = False
+        self._update_cycle_controls()
         today = datetime.date.today()
         if today != self._today:
             self._today = today

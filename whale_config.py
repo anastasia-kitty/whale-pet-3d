@@ -166,6 +166,8 @@ class Settings:
         self.price_reminder = True              # type: bool
         self.water_reminder = True              # type: bool
         self.water_interval_minutes = 90        # type: int
+        self.cycle_enabled = False              # type: bool
+        self.cycle_prompt_done = False          # type: bool
         # 以下两个只在内存里用，不写进 JSON
         self.key_encrypted = False              # type: bool
         self.key_load_error = False             # type: bool
@@ -214,6 +216,10 @@ class Settings:
             settings.price_reminder = bool(raw["price_reminder"])
         if "water_reminder" in raw and raw["water_reminder"] is not None:
             settings.water_reminder = bool(raw["water_reminder"])
+        if "cycle_enabled" in raw and raw["cycle_enabled"] is not None:
+            settings.cycle_enabled = bool(raw["cycle_enabled"])
+        if "cycle_prompt_done" in raw and raw["cycle_prompt_done"] is not None:
+            settings.cycle_prompt_done = bool(raw["cycle_prompt_done"])
 
         # 容错：旧的或手改坏的值回退到默认
         if settings.model not in dict(MODEL_CHOICES):
@@ -258,6 +264,8 @@ class Settings:
             "price_reminder": self.price_reminder,
             "water_reminder": self.water_reminder,
             "water_interval_minutes": self.water_interval_minutes,
+            "cycle_enabled": self.cycle_enabled,
+            "cycle_prompt_done": self.cycle_prompt_done,
         }  # type: Dict[str, Any]
 
         token = whale_secret.protect(self.api_key) if self.api_key else None
@@ -291,6 +299,8 @@ class Settings:
         other.price_reminder = self.price_reminder
         other.water_reminder = self.water_reminder
         other.water_interval_minutes = self.water_interval_minutes
+        other.cycle_enabled = self.cycle_enabled
+        other.cycle_prompt_done = self.cycle_prompt_done
         other.key_encrypted = self.key_encrypted
         other.key_load_error = self.key_load_error
         return other

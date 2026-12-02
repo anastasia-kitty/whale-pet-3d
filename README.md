@@ -148,6 +148,8 @@ z = center_z + lift * u²
 ```text
 %APPDATA%\DeepSeekWhalePet\
 ├─ settings.json          # API Key、模型、人设、聊天窗位置
+├─ schedules.json         # 迷你日程表
+├─ cycle.enc              # 小鲸鱼日记（DPAPI 加密，开启后才有）
 └─ conversations\
    ├─ 20261109-132401-ab12cd.json
    └─ ...
@@ -189,6 +191,31 @@ z = center_z + lift * u²
 时段切换（06:00 / 12:00 / 18:00）时也会再提醒一次；没有安排的时段不弹。00:00-06:00 不弹日程气泡。
 
 如果这时正好有峰谷或休息提醒，日程气泡优先；点击「知道啦」关闭后，排队中的倒计时气泡才会出现。
+
+## 小鲸鱼日记（可选）
+
+![小鲸鱼日记日历](preview_cycle.png)
+
+第一次运行新版本时，小鲸鱼会问一次要不要开启「小鲸鱼日记」：
+
+![首次询问](preview_cycle_intro.png)
+
+- 选「暂时不用」就不会再自动询问，但日程里的「日记」开关还在，想用时手动打开；
+- 选「开启日记」后，可以在日程里记录经期；
+- 每次打开日程默认不显示日记内容，需要手动打开「日记」开关。
+
+![记录经期](preview_cycle_record.png)
+
+记录内容包括：
+
+- 开始日期、结束日期（可以勾选「还在进行中」先只记开始）；
+- 流量：少 / 中 / 多；
+- 身体感受多选：腹痛、头晕、头痛、腰酸、乏力、恶心、情绪波动、乳房胀痛；
+- 备注。
+
+打开显示后，已记录的日期会用粉色水彩圈标出来。**v1 先做记录和标记，预测和「今天来了吗」气泡会在 v2 加。**
+
+> 日记数据单独保存在 `data/cycle.enc`，用 Windows DPAPI 加密，不进 GitHub、不经过聊天 API；关闭开关只是隐藏，不会删除记录。DPAPI 不可用时会拒绝保存，而不是退回明文。
 
 ## 眼睛休息提醒
 
@@ -347,6 +374,8 @@ whale_pet/
 ├─ whale_price.py           # DeepSeek 峰谷时段与切换提醒
 ├─ whale_schedule.py        # 日程数据：日期 / 上午下午晚上
 ├─ whale_schedule_window.py # 迷你月历编辑窗口
+├─ whale_cycle.py           # 小鲸鱼日记数据（DPAPI 加密）
+├─ whale_cycle_dialog.py    # 首次询问 / 经期记录编辑
 ├─ whale_store.py           # 对话框 / 历史记录存储
 ├─ whale_config.py          # 设置项与数据目录
 ├─ whale_secret.py          # Windows DPAPI 加密 API Key
@@ -357,12 +386,16 @@ whale_pet/
 │  ├─ test_rest_reminder.py # 连续用屏幕 / 空闲重置逻辑
 │  ├─ test_price_reminder.py # 峰谷时段 / 节假日 / 切换提醒
 │  ├─ test_schedule.py      # 日程数据 / 时段判断
-│  └─ test_bubble_queue.py  # 日程优先 / 倒计时排队
+│  ├─ test_bubble_queue.py  # 日程优先 / 倒计时排队
+│  └─ test_cycle.py         # 日记加密 / 日期范围 / 增删
 ├─ render_chat_preview.py   # 生成聊天界面预览图（开发用）
 ├─ preview_chat.png         # 聊天界面预览
 ├─ preview_chat_history.png # 历史目录预览
 ├─ preview_chat_settings.png # 设置弹窗预览
 ├─ preview_schedule.png     # 迷你日程表预览
+├─ preview_cycle.png        # 小鲸鱼日记日历预览
+├─ preview_cycle_intro.png  # 日记首次询问预览
+├─ preview_cycle_record.png # 经期记录编辑预览
 ├─ preview_price.png        # 峰谷价提醒气泡预览
 ├─ spin_sheet.png           # 预渲染的 36 帧 3D 转台动画
 ├─ render_preview_3d.py     # 生成桌面图 / 多角度图（开发用）
@@ -462,7 +495,8 @@ cd whale_pet
 - `tests/test_rest_reminder.py`：连续用屏幕计时、空闲重置和提醒文案；
 - `tests/test_price_reminder.py`：峰谷时段、2026 节假日、四个切换点和提醒去重；
 - `tests/test_schedule.py`：日程存取、时段边界和气泡文案；
-- `tests/test_bubble_queue.py`：日程气泡优先、倒计时排队、点击确认。
+- `tests/test_bubble_queue.py`：日程气泡优先、倒计时排队、点击确认；
+- `tests/test_cycle.py`：日记加密存储、日期范围和增删。
 
 如果是在没有桌面的环境（CI / 远程终端）里跑，先设置：
 

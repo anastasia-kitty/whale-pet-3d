@@ -1602,6 +1602,9 @@ class SettingsDialog(QDialog):
         settings.price_reminder = self._price_switch.isChecked()
         settings.water_reminder = self._water_switch.isChecked()
         settings.water_interval_minutes = self.settings.water_interval_minutes
+        latest = Settings.load()
+        settings.cycle_enabled = latest.cycle_enabled
+        settings.cycle_prompt_done = latest.cycle_prompt_done
         settings.system_prompt = self._persona_edit.toPlainText().strip()
         settings.max_context_chars = self.settings.max_context_chars
         settings.chat_position = self.settings.chat_position

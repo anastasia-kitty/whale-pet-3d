@@ -110,6 +110,8 @@ class SettingsTests(TempDirMixin, unittest.TestCase):
         settings.price_reminder = False
         settings.water_reminder = False
         settings.water_interval_minutes = 60
+        settings.cycle_enabled = True
+        settings.cycle_prompt_done = True
         settings.save()
 
         loaded = Settings.load()
@@ -119,6 +121,8 @@ class SettingsTests(TempDirMixin, unittest.TestCase):
         self.assertFalse(loaded.price_reminder)
         self.assertFalse(loaded.water_reminder)
         self.assertEqual(loaded.water_interval_minutes, 60)
+        self.assertTrue(loaded.cycle_enabled)
+        self.assertTrue(loaded.cycle_prompt_done)
 
     def test_legacy_plaintext_key_still_loads(self) -> None:
         (self.tmp_path / "settings.json").write_text(

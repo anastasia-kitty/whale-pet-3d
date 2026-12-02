@@ -11,6 +11,7 @@ DeepSeek 小鲸鱼桌宠 · 3D 版
     · 透明背景、右下角启动、始终置顶、无任务栏图标
     · 支持和小鲸鱼聊天：流式回答、思考过程、历史对话、深度思考
     · 迷你日程表：按日期填写上午 / 下午 / 晚上计划
+    · 小鲸鱼日记：本机加密的可选身体记录（经期 / 流量 / 症状）
     · 连续用屏幕 1 小时会冒泡提醒休息眼睛
     · 每 90 分钟提醒喝几口水
     · 峰价/谷价切换前 1 小时提醒，切换时转圈
@@ -59,6 +60,7 @@ from PyQt5.QtWidgets import QApplication, QMenu, QWidget
 
 from whale3d import draw_shadow, face_anchors, get_renderer
 from whale_config import Settings
+from whale_cycle import CycleStore
 from whale_effects import WhaleEffects
 from whale_price import PriceReminder
 from whale_rest import RestReminder, WaterReminder, windows_idle_seconds
@@ -183,6 +185,8 @@ class WhalePet(QWidget):
         self._bubble_button_hover = False
         self._bubble_priority = 0
         self._pending_bubbles = []  # type: list
+        self._cycle_store = CycleStore()
+        self._cycle_asked = False
 
         self._timer = QTimer(self)
         self._timer.setInterval(33)       # 约 30 FPS；待机时只重绘缓存，很轻
@@ -734,7 +738,10 @@ class WhalePet(QWidget):
             from whale_schedule_window import ScheduleWindow
 
             self._schedule_window = ScheduleWindow(
-                self._schedule_store, pet=self
+                self._schedule_store,
+                pet=self,
+                settings=self._settings,
+                cycle_store=self._cycle_store,
             )
         self._schedule_window.open_window()
         self._hide_hint()
@@ -754,6 +761,26 @@ class WhalePet(QWidget):
         if window is not None:
             try:
                 window.shutdown()
+            except Exception:
+                pass
+
+    def _maybe_ask_cycle(self) -> None:
+        if self._settings.cycle_prompt_done:
+            return
+        from whale_cycle_dialog import ask_cycle_intro
+
+        enabled = ask_cycle_intro(self)
+        self._settings.cycle_prompt_done = True
+        self._settings.cycle_enabled = enabled
+        try:
+            self._settings.save()
+        except OSError:
+            pass
+        if enabled:
+            self.say("日记功能开启啦～可以在日程里记录", 5.0, priority=30)
+        if self._schedule_window is not None:
+            try:
+                self._schedule_window.refresh_cycle_state()
             except Exception:
                 pass
 
@@ -1142,6 +1169,9 @@ class WhalePet(QWidget):
         super().showEvent(event)
         if self._fade.state() != QPropertyAnimation.Running:
             self._fade.start()
+        if not self._cycle_asked:
+            self._cycle_asked = True
+            QTimer.singleShot(900, self._maybe_ask_cycle)
 
 
 def main() -> None:

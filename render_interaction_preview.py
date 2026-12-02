@@ -24,6 +24,7 @@ from PyQt5.QtTest import QTest  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 from main import WhalePet  # noqa: E402
+from whale_config import Settings  # noqa: E402
 
 COLS = 3
 ROWS = 2
@@ -58,6 +59,9 @@ def draw_title(painter: QPainter, text: str, center_x: float, top: float) -> Non
 
 def main() -> None:
     app = QApplication([])
+    settings = Settings()
+    settings.cycle_prompt_done = True
+    settings.save()
     pet = WhalePet()
     pet.show()
     QTest.qWait(200)
