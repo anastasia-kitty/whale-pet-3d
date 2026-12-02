@@ -25,6 +25,7 @@ FLOW_LABELS = {
     "light": "少",
     "medium": "中",
     "heavy": "多",
+    "unknown": "未记",
 }
 FLOW_KEYS = tuple(FLOW_LABELS)
 
