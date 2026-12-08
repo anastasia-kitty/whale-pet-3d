@@ -112,6 +112,8 @@ class SettingsTests(TempDirMixin, unittest.TestCase):
         settings.water_interval_minutes = 60
         settings.cycle_enabled = True
         settings.cycle_prompt_done = True
+        settings.savings_enabled = True
+        settings.savings_start_week = "2026-12-13"
         settings.save()
 
         loaded = Settings.load()
@@ -123,6 +125,8 @@ class SettingsTests(TempDirMixin, unittest.TestCase):
         self.assertEqual(loaded.water_interval_minutes, 60)
         self.assertTrue(loaded.cycle_enabled)
         self.assertTrue(loaded.cycle_prompt_done)
+        self.assertTrue(loaded.savings_enabled)
+        self.assertEqual(loaded.savings_start_week, "2026-12-13")
 
     def test_legacy_plaintext_key_still_loads(self) -> None:
         (self.tmp_path / "settings.json").write_text(

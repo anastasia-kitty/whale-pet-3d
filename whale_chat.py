@@ -1605,6 +1605,8 @@ class SettingsDialog(QDialog):
         latest = Settings.load()
         settings.cycle_enabled = latest.cycle_enabled
         settings.cycle_prompt_done = latest.cycle_prompt_done
+        settings.savings_enabled = latest.savings_enabled
+        settings.savings_start_week = latest.savings_start_week
         settings.system_prompt = self._persona_edit.toPlainText().strip()
         settings.max_context_chars = self.settings.max_context_chars
         settings.chat_position = self.settings.chat_position

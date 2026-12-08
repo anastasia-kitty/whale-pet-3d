@@ -150,6 +150,7 @@ z = center_z + lift * u²
 ├─ settings.json          # API Key、模型、人设、聊天窗位置
 ├─ schedules.json         # 迷你日程表
 ├─ cycle.enc              # 小鲸鱼日记（DPAPI 加密，开启后才有）
+├─ savings.enc            # 小金库（DPAPI 加密，开启后才有）
 └─ conversations\
    ├─ 20261109-132401-ab12cd.json
    └─ ...
@@ -216,6 +217,23 @@ z = center_z + lift * u²
 打开显示后，已记录的日期会用粉色水彩圈标出来。**v1 先做记录和标记，预测和「今天来了吗」气泡会在 v2 加。**
 
 > 日记数据单独保存在 `data/cycle.enc`，用 Windows DPAPI 加密，不进 GitHub、不经过聊天 API；关闭开关只是隐藏，不会删除记录。DPAPI 不可用时会拒绝保存，而不是退回明文。
+
+## 小金库（每周存钱）
+
+![小金库日历](preview_savings.png)
+
+![每周存钱弹窗](preview_savings_dialog.png)
+
+日程标题栏有一个 **¥** 按钮，点开就是小金库：
+
+- 每周日 **20:00** 提醒一次，输入这周存了多少钱；
+- 输入金额后点「存好了」；点「这周没存」记 0；点「稍后」或关掉，不标记完成；
+- 如果周日没开电脑、或者没填就关了，**下次启动会补提醒**，并显示上次记录的日期；
+- 漏了好几周时，只催最近一周；旧的周可以点日历里的周日补记；
+- 打开小金库后，有记录的周日显示绿色小点，选中周日会显示「本周 ¥75」，日历底部显示「12月已存 ¥325」；
+- 点击周日可以补记/修改那一周；要编辑周日的日程，先把 ¥ 关掉。
+
+> 小金库和日记是两个独立开关：日记是身体隐私，小金库是金额。数据单独保存在 `data/savings.enc`，同样用 DPAPI 加密，不进 GitHub、不经过聊天 API。开启后从当周开始提醒，不会追溯之前的周。
 
 ## 眼睛休息提醒
 
@@ -376,6 +394,8 @@ whale_pet/
 ├─ whale_schedule_window.py # 迷你月历编辑窗口
 ├─ whale_cycle.py           # 小鲸鱼日记数据（DPAPI 加密）
 ├─ whale_cycle_dialog.py    # 首次询问 / 经期记录编辑
+├─ whale_savings.py         # 小金库数据 / 周日提醒判断
+├─ whale_savings_dialog.py  # 每周存钱输入弹窗
 ├─ whale_store.py           # 对话框 / 历史记录存储
 ├─ whale_config.py          # 设置项与数据目录
 ├─ whale_secret.py          # Windows DPAPI 加密 API Key
@@ -387,7 +407,8 @@ whale_pet/
 │  ├─ test_price_reminder.py # 峰谷时段 / 节假日 / 切换提醒
 │  ├─ test_schedule.py      # 日程数据 / 时段判断
 │  ├─ test_bubble_queue.py  # 日程优先 / 倒计时排队
-│  └─ test_cycle.py         # 日记加密 / 日期范围 / 增删
+│  ├─ test_cycle.py         # 日记加密 / 日期范围 / 增删
+│  └─ test_savings.py       # 小金库加密 / 周日提醒 / 月总额
 ├─ render_chat_preview.py   # 生成聊天界面预览图（开发用）
 ├─ preview_chat.png         # 聊天界面预览
 ├─ preview_chat_history.png # 历史目录预览
@@ -396,6 +417,8 @@ whale_pet/
 ├─ preview_cycle.png        # 小鲸鱼日记日历预览
 ├─ preview_cycle_intro.png  # 日记首次询问预览
 ├─ preview_cycle_record.png # 经期记录编辑预览
+├─ preview_savings.png      # 小金库日历预览
+├─ preview_savings_dialog.png # 每周存钱弹窗预览
 ├─ preview_price.png        # 峰谷价提醒气泡预览
 ├─ spin_sheet.png           # 预渲染的 36 帧 3D 转台动画
 ├─ render_preview_3d.py     # 生成桌面图 / 多角度图（开发用）
@@ -496,7 +519,8 @@ cd whale_pet
 - `tests/test_price_reminder.py`：峰谷时段、2026 节假日、四个切换点和提醒去重；
 - `tests/test_schedule.py`：日程存取、时段边界和气泡文案；
 - `tests/test_bubble_queue.py`：日程气泡优先、倒计时排队、点击确认；
-- `tests/test_cycle.py`：日记加密存储、日期范围和增删。
+- `tests/test_cycle.py`：日记加密存储、日期范围和增删；
+- `tests/test_savings.py`：小金库加密、周日提醒时间和月总额。
 
 如果是在没有桌面的环境（CI / 远程终端）里跑，先设置：
 

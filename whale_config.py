@@ -168,6 +168,8 @@ class Settings:
         self.water_interval_minutes = 90        # type: int
         self.cycle_enabled = False              # type: bool
         self.cycle_prompt_done = False          # type: bool
+        self.savings_enabled = False            # type: bool
+        self.savings_start_week = ""            # type: str
         # 以下两个只在内存里用，不写进 JSON
         self.key_encrypted = False              # type: bool
         self.key_load_error = False             # type: bool
@@ -220,6 +222,10 @@ class Settings:
             settings.cycle_enabled = bool(raw["cycle_enabled"])
         if "cycle_prompt_done" in raw and raw["cycle_prompt_done"] is not None:
             settings.cycle_prompt_done = bool(raw["cycle_prompt_done"])
+        if "savings_enabled" in raw and raw["savings_enabled"] is not None:
+            settings.savings_enabled = bool(raw["savings_enabled"])
+        if isinstance(raw.get("savings_start_week"), str):
+            settings.savings_start_week = raw["savings_start_week"]
 
         # 容错：旧的或手改坏的值回退到默认
         if settings.model not in dict(MODEL_CHOICES):
@@ -266,6 +272,8 @@ class Settings:
             "water_interval_minutes": self.water_interval_minutes,
             "cycle_enabled": self.cycle_enabled,
             "cycle_prompt_done": self.cycle_prompt_done,
+            "savings_enabled": self.savings_enabled,
+            "savings_start_week": self.savings_start_week,
         }  # type: Dict[str, Any]
 
         token = whale_secret.protect(self.api_key) if self.api_key else None
@@ -301,6 +309,8 @@ class Settings:
         other.water_interval_minutes = self.water_interval_minutes
         other.cycle_enabled = self.cycle_enabled
         other.cycle_prompt_done = self.cycle_prompt_done
+        other.savings_enabled = self.savings_enabled
+        other.savings_start_week = self.savings_start_week
         other.key_encrypted = self.key_encrypted
         other.key_load_error = self.key_load_error
         return other

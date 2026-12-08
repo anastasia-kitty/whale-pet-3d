@@ -28,6 +28,7 @@ DeepSeek 小鲸鱼桌宠 · 3D 版
 
 from __future__ import annotations
 
+import datetime
 import math
 import sys
 import time
@@ -56,7 +57,7 @@ from PyQt5.QtGui import (
     QTextDocument,
     QTextOption,
 )
-from PyQt5.QtWidgets import QApplication, QMenu, QWidget
+from PyQt5.QtWidgets import QApplication, QDialog, QMenu, QWidget
 
 from whale3d import draw_shadow, face_anchors, get_renderer
 from whale_config import Settings
@@ -64,6 +65,7 @@ from whale_cycle import CycleStore
 from whale_effects import WhaleEffects
 from whale_price import PriceReminder
 from whale_rest import RestReminder, WaterReminder, windows_idle_seconds
+from whale_savings import SavingsStore, SavingsStorageError
 from whale_schedule import ScheduleStore, current_period, period_key
 
 # ---------------------------------------------------------------------------
@@ -187,6 +189,10 @@ class WhalePet(QWidget):
         self._pending_bubbles = []  # type: list
         self._cycle_store = CycleStore()
         self._cycle_asked = False
+        self._savings_store = SavingsStore()
+        self._savings_check_at = time.monotonic() + 2.0
+        self._savings_snoozed_week = None
+        self._savings_dialog_open = False
 
         self._timer = QTimer(self)
         self._timer.setInterval(33)       # 约 30 FPS；待机时只重绘缓存，很轻
@@ -240,6 +246,10 @@ class WhalePet(QWidget):
         if now >= self._schedule_check_at:
             self._schedule_check_at = now + 5.0
             self._check_schedule()
+
+        if now >= self._savings_check_at:
+            self._savings_check_at = now + 30.0
+            self._check_savings()
 
         if not self._thinking:
             idle = windows_idle_seconds()
@@ -742,6 +752,7 @@ class WhalePet(QWidget):
                 pet=self,
                 settings=self._settings,
                 cycle_store=self._cycle_store,
+                savings_store=self._savings_store,
             )
         self._schedule_window.open_window()
         self._hide_hint()
@@ -783,6 +794,53 @@ class WhalePet(QWidget):
                 self._schedule_window.refresh_cycle_state()
             except Exception:
                 pass
+
+    def _check_savings(self) -> None:
+        if self._savings_dialog_open:
+            return
+        if not self._settings.savings_enabled:
+            return
+        if not self.isVisible() or self._schedule_bubble:
+            return
+        if self._savings_store.load_error:
+            return
+        if QApplication.activeModalWidget() is not None:
+            return
+        now = datetime.datetime.now()
+        due = self._savings_store.reminder_week(now)
+        if due is None or self._savings_snoozed_week == due.isoformat():
+            return
+        start_raw = self._settings.savings_start_week
+        if start_raw:
+            try:
+                start = datetime.date.fromisoformat(start_raw)
+            except ValueError:
+                start = None
+            if start is not None and due < start:
+                return
+
+        from whale_savings_dialog import SavingsPromptDialog
+
+        self._savings_dialog_open = True
+        try:
+            dialog = SavingsPromptDialog(
+                self, due, self._savings_store.last_record_date()
+            )
+            result = dialog.exec_()
+            if result == QDialog.Accepted and dialog.amount is not None:
+                self._savings_store.set_week(due, dialog.amount)
+                if self._schedule_window is not None:
+                    try:
+                        self._schedule_window.refresh_savings_state()
+                    except Exception:
+                        pass
+            else:
+                # 本次运行先不反复弹；下次启动会再次提醒
+                self._savings_snoozed_week = due.isoformat()
+        except (SavingsStorageError, OSError) as exc:
+            self.say("小金库保存失败：%s" % str(exc)[:36], 8.0, priority=40)
+        finally:
+            self._savings_dialog_open = False
 
     # ------------------------------------------------------------------
     # 聊天联动

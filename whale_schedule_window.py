@@ -45,6 +45,13 @@ from whale_chat import (
 from whale_config import Settings
 from whale_cycle import CycleStore, CycleStorageError
 from whale_cycle_dialog import CycleRecordDialog
+from whale_savings import (
+    SavingsStorageError,
+    SavingsStore,
+    format_amount,
+    week_ending,
+)
+from whale_savings_dialog import SavingsPromptDialog
 from whale_schedule import (
     SLOTS,
     WEEKDAY_NAMES,
@@ -62,6 +69,7 @@ class DayCell(QWidget):
         selected: bool,
         today: bool,
         cycle_mark: bool = False,
+        savings_mark: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -70,6 +78,7 @@ class DayCell(QWidget):
         self.selected = selected
         self.today = today
         self.cycle_mark = cycle_mark
+        self.savings_mark = savings_mark
         self.setFixedHeight(38)
         self.setCursor(Qt.PointingHandCursor)
         if cycle_mark:
@@ -121,6 +130,12 @@ class DayCell(QWidget):
             painter.drawEllipse(
                 QPointF(rect.center().x(), rect.bottom() - 5.0), 2.2, 2.2
             )
+        if self.savings_mark:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor("#7BE0B8") if self.selected else QColor("#2F8F6B"))
+            painter.drawEllipse(
+                QRectF(rect.right() - 9.0, rect.top() + 6.0, 4.0, 4.0)
+            )
 
 
 class DragHeader(QWidget):
@@ -156,6 +171,7 @@ class ScheduleWindow(QWidget):
         pet=None,
         settings: Optional[Settings] = None,
         cycle_store: Optional[CycleStore] = None,
+        savings_store: Optional[SavingsStore] = None,
     ) -> None:
         super().__init__(
             None,
@@ -171,7 +187,9 @@ class ScheduleWindow(QWidget):
         self._pet = pet
         self._settings = settings or Settings.load()
         self._cycle_store = cycle_store or CycleStore()
+        self._savings_store = savings_store or SavingsStore()
         self._cycle_visible = False
+        self._savings_visible = False
         self._today = datetime.date.today()
         self._month = self._today.replace(day=1)
         self._selected = self._today
@@ -199,6 +217,13 @@ class ScheduleWindow(QWidget):
         title.setStyleSheet("color:%s;" % INK)
         header_layout.addWidget(title)
         header_layout.addStretch(1)
+        self._savings_button = QPushButton("¥", header)
+        self._savings_button.setCursor(Qt.PointingHandCursor)
+        self._savings_button.setFont(ui_font(12, bold=True))
+        self._savings_button.setFixedSize(28, 28)
+        self._savings_button.setToolTip("小金库：每周存钱记录")
+        self._savings_button.clicked.connect(self._toggle_savings)
+        header_layout.addWidget(self._savings_button)
         close_button = IconButton("✕", "关闭日程", danger=True, parent=header)
         close_button.clicked.connect(self.hide)
         header_layout.addWidget(close_button)
@@ -315,6 +340,11 @@ class ScheduleWindow(QWidget):
 
         button_row = QHBoxLayout()
         button_row.setSpacing(8)
+        self._savings_total = QLabel("", self)
+        self._savings_total.setFont(ui_font(8, bold=True))
+        self._savings_total.setStyleSheet("color:#2F8F6B;")
+        self._savings_total.hide()
+        button_row.addWidget(self._savings_total)
         self._status = QLabel("", self)
         self._status.setFont(ui_font(8))
         self._status.setStyleSheet("color:%s;" % MUTED)
@@ -369,6 +399,15 @@ class ScheduleWindow(QWidget):
         cycle_days = (
             self._cycle_store.marked_days() if self._cycle_visible else set()
         )
+        savings_days = (
+            set(
+                self._savings_store.month_records(
+                    self._month.year, self._month.month
+                )
+            )
+            if self._savings_visible
+            else set()
+        )
         for index in range(42):
             day_number = index - offset + 1
             if 1 <= day_number <= days_in_month:
@@ -379,6 +418,7 @@ class ScheduleWindow(QWidget):
                     day == self._selected,
                     day == self._today,
                     cycle_mark=day in cycle_days,
+                    savings_mark=day in savings_days,
                     parent=self,
                 )
                 cell.clicked.connect(self._select_day)
@@ -387,6 +427,7 @@ class ScheduleWindow(QWidget):
                 blank = QWidget(self)
                 blank.setFixedHeight(38)
                 self._grid.addWidget(blank, index // 7, index % 7)
+        self._update_savings_controls()
 
     def _load_day(self, day: datetime.date) -> None:
         self._selected = day
@@ -400,12 +441,54 @@ class ScheduleWindow(QWidget):
         self._loading = False
         self._dirty = False
         weekday = WEEKDAY_NAMES[day.weekday()]
-        self._selected_label.setText(
-            "%d 月 %d 日 · 周%s" % (day.month, day.day, weekday)
-        )
+        self._selected_label.setText(self._selected_label_text(day))
         self._status.setText("")
         self._status.setStyleSheet("color:%s;" % MUTED)
         self._update_cycle_controls()
+        self._update_savings_controls()
+
+    def _selected_label_text(self, day: datetime.date) -> str:
+        text = "%d 月 %d 日 · 周%s" % (day.month, day.day, WEEKDAY_NAMES[day.weekday()])
+        if self._savings_visible and day.weekday() == 6:
+            amount = self._savings_store.amount_for(day)
+            text += " · 本周 " + (
+                "¥%s" % format_amount(amount) if amount is not None else "未记"
+            )
+        return text
+
+    def _update_savings_controls(self) -> None:
+        if not hasattr(self, "_savings_button"):
+            return
+        active = self._savings_visible
+        if active:
+            self._savings_button.setStyleSheet(
+                """
+                QPushButton {
+                    background:#E8F8F1; color:#2F8F6B; border:1px solid #BFE8D6;
+                    border-radius:8px;
+                }
+                QPushButton:hover { background:#DDF4E9; }
+                """
+            )
+        else:
+            self._savings_button.setStyleSheet(
+                """
+                QPushButton {
+                    background:#F4F6FF; color:#8A93B5; border:1px solid #E1E7FF;
+                    border-radius:8px;
+                }
+                QPushButton:hover { background:#EAEEFF; color:#5460FF; }
+                """
+            )
+        self._savings_total.setVisible(active)
+        if active:
+            total = self._savings_store.month_total(
+                self._month.year, self._month.month
+            )
+            self._savings_total.setText(
+                "%d月已存 ¥%s" % (self._month.month, format_amount(total))
+            )
+            self._selected_label.setText(self._selected_label_text(self._selected))
 
     def _update_cycle_controls(self) -> None:
         if not hasattr(self, "_cycle_button"):
@@ -452,6 +535,63 @@ class ScheduleWindow(QWidget):
         self._update_cycle_controls()
         self._rebuild_calendar()
 
+    def refresh_savings_state(self) -> None:
+        self._settings = self._settings_ref()
+        self._update_savings_controls()
+        self._rebuild_calendar()
+
+    def _toggle_savings(self) -> None:
+        settings = self._settings_ref()
+        self._settings = settings
+        if not settings.savings_enabled:
+            settings.savings_enabled = True
+            if not settings.savings_start_week:
+                settings.savings_start_week = week_ending(
+                    datetime.date.today()
+                ).isoformat()
+            try:
+                settings.save()
+            except OSError as exc:
+                self._status.setText("小金库开关保存失败：%s" % exc)
+                self._status.setStyleSheet("color:#C0455A;")
+            self._savings_visible = True
+        else:
+            self._savings_visible = not self._savings_visible
+        if self._savings_visible and self._savings_store.load_error:
+            QMessageBox.warning(
+                self,
+                "小金库读取失败",
+                "这台电脑暂时解不开已有的小金库数据，可能来自另一台电脑。",
+            )
+        self._update_savings_controls()
+        self._rebuild_calendar()
+
+    def _open_savings_week(self, day: datetime.date) -> None:
+        week = week_ending(day)
+        amount = self._savings_store.amount_for(week)
+        previous = [
+            item for item in self._savings_store.weeks() if item < week
+        ]
+        dialog = SavingsPromptDialog(
+            self,
+            week,
+            previous[-1] if previous else None,
+            amount,
+            edit_mode=True,
+        )
+        if dialog.exec_() != QDialog.Accepted:
+            return
+        try:
+            if dialog.deleted:
+                self._savings_store.delete_week(week)
+            elif dialog.amount is not None:
+                self._savings_store.set_week(week, dialog.amount)
+        except (SavingsStorageError, OSError) as exc:
+            QMessageBox.warning(self, "小金库保存失败", str(exc))
+            return
+        self._update_savings_controls()
+        self._rebuild_calendar()
+
     def _open_cycle_dialog(self) -> None:
         if not self._cycle_visible:
             return
@@ -478,6 +618,15 @@ class ScheduleWindow(QWidget):
         self._rebuild_calendar()
 
     def _select_day(self, day: datetime.date) -> None:
+        if self._savings_visible and day.weekday() == 6:
+            if day != self._selected:
+                if self._dirty:
+                    self._save_current(notify=False, refresh=False)
+                self._month = day.replace(day=1)
+                self._load_day(day)
+                self._rebuild_calendar()
+            self._open_savings_week(day)
+            return
         if day == self._selected:
             return
         if self._dirty:
@@ -582,7 +731,9 @@ class ScheduleWindow(QWidget):
     def open_window(self) -> None:
         self._settings = self._settings_ref()
         self._cycle_visible = False
+        self._savings_visible = False
         self._update_cycle_controls()
+        self._update_savings_controls()
         today = datetime.date.today()
         if today != self._today:
             self._today = today
