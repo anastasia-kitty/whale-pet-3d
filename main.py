@@ -448,8 +448,9 @@ class WhalePet(QWidget):
             head_top[0] * 0.75
             + mouth[0] * 0.25
             - 28.0 * math.sin(math.radians(self._yaw))
+            + 8.0 * zoom
         )
-        scarf_top = mouth[1] + 2.0 * zoom + y_shift
+        scarf_top = mouth[1] - 6.0 * zoom + y_shift
         painter.save()
         painter.translate(scarf_cx, scarf_top)
         painter.rotate(-self._yaw * 0.06)
@@ -460,9 +461,9 @@ class WhalePet(QWidget):
         painter.restore()
 
         # 帽子：帽檐压在头顶，两个角贴住头部，帽尖朝右后方翘起
-        hat_w = 175.0 * zoom * depth
+        hat_w = 162.0 * zoom * depth
         hat_h = hat_w * self._winter_hat.height() / self._winter_hat.width()
-        hat_cx = head_top[0] + 2.0 * zoom
+        hat_cx = head_top[0] + 12.0 * zoom
         hat_bottom = head_top[1] + 22.0 * zoom + y_shift
         painter.save()
         painter.translate(hat_cx, hat_bottom)
