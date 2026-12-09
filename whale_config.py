@@ -170,6 +170,7 @@ class Settings:
         self.cycle_prompt_done = False          # type: bool
         self.savings_enabled = False            # type: bool
         self.savings_start_week = ""            # type: str
+        self.winter_outfit = False              # type: bool
         # 以下两个只在内存里用，不写进 JSON
         self.key_encrypted = False              # type: bool
         self.key_load_error = False             # type: bool
@@ -226,6 +227,8 @@ class Settings:
             settings.savings_enabled = bool(raw["savings_enabled"])
         if isinstance(raw.get("savings_start_week"), str):
             settings.savings_start_week = raw["savings_start_week"]
+        if "winter_outfit" in raw and raw["winter_outfit"] is not None:
+            settings.winter_outfit = bool(raw["winter_outfit"])
 
         # 容错：旧的或手改坏的值回退到默认
         if settings.model not in dict(MODEL_CHOICES):
@@ -274,6 +277,7 @@ class Settings:
             "cycle_prompt_done": self.cycle_prompt_done,
             "savings_enabled": self.savings_enabled,
             "savings_start_week": self.savings_start_week,
+            "winter_outfit": self.winter_outfit,
         }  # type: Dict[str, Any]
 
         token = whale_secret.protect(self.api_key) if self.api_key else None
@@ -311,6 +315,7 @@ class Settings:
         other.cycle_prompt_done = self.cycle_prompt_done
         other.savings_enabled = self.savings_enabled
         other.savings_start_week = self.savings_start_week
+        other.winter_outfit = self.winter_outfit
         other.key_encrypted = self.key_encrypted
         other.key_load_error = self.key_load_error
         return other

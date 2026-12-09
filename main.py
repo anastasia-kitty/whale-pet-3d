@@ -16,6 +16,7 @@ DeepSeek 小鲸鱼桌宠 · 3D 版
     · 每 90 分钟提醒喝几口水
     · 峰价/谷价切换前 1 小时提醒，切换时转圈
     · 支持拍拍、喂鱼、喷水、转圈四种互动
+    · 可选冬季套装：圣诞帽 + 红围巾
 
 操作：
     · 鼠标移入：显示聊天 / 日程 / 拍拍 / 喂鱼 / 喷水 / 转圈操作条
@@ -23,7 +24,7 @@ DeepSeek 小鲸鱼桌宠 · 3D 版
     · 右键拖动 / Shift+左键拖动：移动桌宠
     · 滚轮：缩放
     · 双击：回到初始视角
-    · 右键单击：菜单（聊天 / 日程表 / 聊天设置 / 互动 / 自动旋转 / 复位 / 回右下角 / 退出）
+    · 右键单击：菜单（聊天 / 日程表 / 聊天设置 / 互动 / 冬季套装 / 自动旋转 / 复位 / 回右下角 / 退出）
 """
 
 from __future__ import annotations
@@ -173,6 +174,10 @@ class WhalePet(QWidget):
 
         # 连续用屏幕提醒
         self._settings = Settings.load()
+        self._winter_outfit = bool(self._settings.winter_outfit)
+        asset_dir = Path(__file__).resolve().parent / "assets"
+        self._winter_hat = QImage(str(asset_dir / "winter_hat.png"))
+        self._winter_scarf = QImage(str(asset_dir / "winter_scarf.png"))
         self._rest = RestReminder(self._settings)
         self._water = WaterReminder(self._settings)
         self._price = PriceReminder(self._settings)
@@ -409,6 +414,8 @@ class WhalePet(QWidget):
             self._pitch,
             self._zoom,
         )
+        if self._effects.name != "spin":
+            self._draw_winter_outfit(painter, anchors, y_shift)
         self._effects.draw(painter, anchors, y_shift, now)
         self._draw_speech(painter, anchors, y_shift, now)
 
@@ -416,6 +423,51 @@ class WhalePet(QWidget):
             self._draw_hint(painter)
         self._draw_action_bar(painter)
         painter.end()
+
+    def _draw_winter_outfit(
+        self,
+        painter: QPainter,
+        anchors,
+        y_shift: float,
+    ) -> None:
+        """给小肥鱼戴上圣诞帽和红围巾。"""
+        if not self._winter_outfit:
+            return
+        if self._winter_hat.isNull() or self._winter_scarf.isNull():
+            return
+
+        zoom = self._zoom
+        depth = 0.84 + 0.16 * math.cos(math.radians(self._yaw))
+        mouth = anchors["mouth"]
+        head_top = anchors["head_top"]
+
+        # 围巾：围在嘴巴下方的脖子上，尾巴垂到肚皮前
+        scarf_w = 155.0 * zoom * depth
+        scarf_h = scarf_w * self._winter_scarf.height() / self._winter_scarf.width()
+        scarf_cx = head_top[0] * 0.75 + mouth[0] * 0.25
+        scarf_top = mouth[1] - 2.0 * zoom + y_shift
+        painter.save()
+        painter.translate(scarf_cx, scarf_top)
+        painter.rotate(-self._yaw * 0.06)
+        painter.drawImage(
+            QRectF(-scarf_w * 0.5, 0.0, scarf_w, scarf_h),
+            self._winter_scarf,
+        )
+        painter.restore()
+
+        # 帽子：帽檐压在头顶，帽尖朝右后方翘起
+        hat_w = 150.0 * zoom * depth
+        hat_h = hat_w * self._winter_hat.height() / self._winter_hat.width()
+        hat_cx = head_top[0] + 4.0 * zoom
+        hat_bottom = head_top[1] + 18.0 * zoom + y_shift
+        painter.save()
+        painter.translate(hat_cx, hat_bottom)
+        painter.rotate(-self._yaw * 0.09)
+        painter.drawImage(
+            QRectF(-hat_w * 0.5, -hat_h * 0.90, hat_w, hat_h),
+            self._winter_hat,
+        )
+        painter.restore()
 
     def _draw_speech(
         self,
@@ -757,6 +809,15 @@ class WhalePet(QWidget):
         self._schedule_window.open_window()
         self._hide_hint()
 
+    def _toggle_winter_outfit(self, enabled: bool) -> None:
+        self._winter_outfit = bool(enabled)
+        self._settings.winter_outfit = self._winter_outfit
+        try:
+            self._settings.save()
+        except OSError:
+            pass
+        self.update()
+
     def _shutdown_chat(self) -> None:
         chat = self._chat
         self._chat = None
@@ -942,6 +1003,7 @@ class WhalePet(QWidget):
     def apply_settings(self, settings: Settings) -> None:
         """聊天设置保存后同步休息/峰谷提醒开关。"""
         self._settings = settings
+        self._winter_outfit = bool(settings.winter_outfit)
         self._rest.configure_from_settings(settings)
         self._water.configure_from_settings(settings)
         self._price.configure_from_settings(settings)
@@ -1184,6 +1246,9 @@ class WhalePet(QWidget):
             menu.addAction("喷水"): "spray",
             menu.addAction("转圈"): "spin",
         }
+        winter_action = menu.addAction("冬季套装")
+        winter_action.setCheckable(True)
+        winter_action.setChecked(self._winter_outfit)
         menu.addSeparator()
         spin_action = menu.addAction("自动旋转展示")
         spin_action.setCheckable(True)
@@ -1207,6 +1272,8 @@ class WhalePet(QWidget):
                 self._chat.reset_position()
         elif chosen in effect_actions:
             self._trigger_effect(effect_actions[chosen])
+        elif chosen == winter_action:
+            self._toggle_winter_outfit(chosen.isChecked())
         elif chosen == spin_action:
             self._auto_spin = not self._auto_spin
             self._hide_hint()

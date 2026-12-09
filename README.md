@@ -50,6 +50,17 @@
 - 目前转台图按初始俯仰和缩放预渲染，水平角度会从你当前转到的位置附近开始；
 - 互动特效是叠加在 3D 画面上的轻量 2D 粒子，不会重新生成 3D 模型。
 
+### 冬季套装
+
+![冬季套装](preview_winter.png)
+
+小肥鱼还准备了一套手绘冬季套装：**圣诞帽 + 红围巾**。
+
+- 右键菜单里勾选「冬季套装」就能戴上，再点一次可以摘下；
+- 帽子会跟着头的角度轻轻转动，围巾围着脖子、尾巴垂在肚皮前；
+- 转圈动画期间会暂时隐藏，转完自动回来；
+- 原始透明底素材在 `assets/winter_hat.png` 和 `assets/winter_scarf.png`。
+
 ### 第二版比例微调
 
 - 头部明显放大，接近球形，成为全身视觉中心；
@@ -384,6 +395,9 @@ DRAG_RENDER_SCALE = 0.84  # 拖动时的临时渲染比例
 ```text
 whale_pet/
 ├─ main.py                  # 3D 桌宠主程序（推荐运行）
+├─ assets/
+│  ├─ winter_hat.png        # 透明底圣诞帽
+│  └─ winter_scarf.png      # 透明底红围巾
 ├─ whale3d.py               # 3D 小鲸鱼模型 + 软件渲染器
 ├─ whale_effects.py         # 拍拍 / 喂鱼 / 喷水 / 转圈特效
 ├─ whale_chat.py            # 聊天窗、消息气泡、历史抽屉、设置弹窗
@@ -424,6 +438,7 @@ whale_pet/
 ├─ render_preview_3d.py     # 生成桌面图 / 多角度图（开发用）
 ├─ render_interaction_preview.py # 生成互动效果图（开发用）
 ├─ interaction_preview.png  # 互动效果预览
+├─ preview_winter.png       # 冬季套装预览
 ├─ preview_3d.png           # 桌面效果预览
 ├─ whale_3d_views.png       # 正面、3/4、侧面、背面
 ├─ whale_3d_transparent.png # 透明背景大图

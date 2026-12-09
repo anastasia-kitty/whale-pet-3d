@@ -114,6 +114,7 @@ class SettingsTests(TempDirMixin, unittest.TestCase):
         settings.cycle_prompt_done = True
         settings.savings_enabled = True
         settings.savings_start_week = "2026-12-13"
+        settings.winter_outfit = True
         settings.save()
 
         loaded = Settings.load()
@@ -127,6 +128,7 @@ class SettingsTests(TempDirMixin, unittest.TestCase):
         self.assertTrue(loaded.cycle_prompt_done)
         self.assertTrue(loaded.savings_enabled)
         self.assertEqual(loaded.savings_start_week, "2026-12-13")
+        self.assertTrue(loaded.winter_outfit)
 
     def test_legacy_plaintext_key_still_loads(self) -> None:
         (self.tmp_path / "settings.json").write_text(
